@@ -25,6 +25,8 @@ jobs:
           java-version: 21
 
       - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
 
       - name: Install and copy the app into the Android project
         run: |

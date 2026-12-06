@@ -3,7 +3,7 @@ function applyTheme() {
   const t = Settings.v.theme;
   const dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  $('meta[name=theme-color]').content = dark ? '#0b1220' : '#ffffff';
+  $('meta[name=theme-color]').content = dark ? '#111318' : '#f4f5f7';
 }
 
 async function openSettings() {
@@ -38,12 +38,17 @@ async function start() {
   await DB.open(); await Lib.load(); Lib.render();
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 
-  // library
+  // home
   $('#newBtn').onclick = e => Lib.newMenu(e.currentTarget);
-  $('#sortBtn').onclick = e => Lib.sortMenu(e.currentTarget);
+  $('#homeMore').onclick = e => Lib.moreMenu(e.currentTarget);
   $('#settingsBtn').onclick = openSettings;
-  $('#libSearch').oninput = e => { Lib.query = e.target.value; Lib.render(); };
-  $$('#emptyLib [data-act]').forEach(b => b.onclick = () => ({ newNotebook: () => Lib.newNotebook(), newFolder: () => Lib.newFolder(), importPdf: () => $('#pdfInput').click() })[b.dataset.act]());
+  $('#navSettings').onclick = openSettings;
+  $('#navPdf').onclick = () => $('#pdfInput').click();
+  $('#homeBack').onclick = () => Lib.up();
+  $$('.flt').forEach(b => b.onclick = () => Lib.setFilter(b.dataset.f));
+  const sp = $('#searchPill'), si = $('#libSearch');
+  $('#searchBtn').onclick = () => { const open = !sp.classList.contains('open'); sp.classList.toggle('open', open); if (open) si.focus(); else { si.value = ''; Lib.query = ''; Lib.render(); } };
+  si.oninput = () => { Lib.query = si.value; Lib.render(); };
 
   // files
   $('#pdfInput').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) IO.importPdfNotebook(f); };
@@ -55,11 +60,24 @@ async function start() {
   Editor.bind();
   $('#backBtn').onclick = () => Editor.close();
   $('#sidebarBtn').onclick = () => Editor.toggleSidebar();
-  $('#sbAdd').onclick = () => Editor.addPage(Editor.cur);
-  $('#addPageFab').onclick = () => Editor.addPage();
-  $('#nbTitle').onclick = async () => { const n = await UI.prompt('Rename notebook', Editor.nb.name); if (n) { Editor.nb.name = n; await Lib.save(Editor.nb); $('#nbTitle').textContent = n; } };
+  $('#sbClose').onclick = () => Editor.toggleSidebar(false);
+  $('#overviewBtn').onclick = () => Editor.overview();
+  $('#addPageBtn').onclick = () => Editor.addPage(Editor.cur);
+  $('#tplBtn').onclick = () => { const p = Editor.list[Editor.cur]; if (p.pdf) UI.toast('PDF pages keep their own background'); else Editor.changeTemplate(p); };
+  $('#undoBtn').onclick = () => Editor.undo();
+  $('#redoBtn').onclick = () => Editor.redo();
   $('#fingerBtn').onclick = () => Editor.toggleFinger();
+  $('#collapseBtn').onclick = () => Editor.collapse(true);
+  $('#expandBtn').onclick = () => Editor.collapse(false);
+  $('#readBtn').onclick = () => Editor.toggleRead();
   $('#edMenuBtn').onclick = e => Editor.moreMenu(e.currentTarget);
+  $('#prevPage').onclick = () => Editor.scrollToPage(Editor.cur - 1, true);
+  $('#nextPage').onclick = () => Editor.scrollToPage(Editor.cur + 1, true);
+  $('#pagePill').onclick = () => Editor.goToPage();
+  $('#zoomPill').onclick = async e => {
+    const a = await UI.menu(e.currentTarget, [{ head: 'Zoom' }, { label: 'Fit width', act: 'fit' }, { label: '100%', act: '1' }, { label: '150%', act: '1.5' }, { label: '200%', act: '2' }]);
+    if (a) Editor.setZoom(a === 'fit' ? Editor.fitZoom() : +a);
+  };
   $('#findBtn').onclick = () => { const p = $('#findPanel'); p.classList.toggle('hidden'); if (!p.classList.contains('hidden')) $('#findInput').focus(); };
   $('#findInput').oninput = e => Editor.find(e.target.value);
   document.addEventListener('keydown', e => Editor.keys(e));
@@ -73,8 +91,10 @@ async function start() {
     if (!$('#overlay').classList.contains('hidden')) { UI.close(); return true; }
     if (Editor.edit) { Editor.commitText(); return true; }
     if ($('#editor').classList.contains('active')) { Editor.close(); return true; }
-    if (Lib.query) { Lib.query = ''; $('#libSearch').value = ''; Lib.render(); return true; }
-    if (Lib.folder) { Lib.folder = Lib.byId(Lib.folder)?.parent || null; Lib.render(); return true; }
+    if (document.querySelector('.overview')) { Editor._ovClose && Editor._ovClose(); return true; }
+    if (Editor.nb && $('#sidebar').classList.contains('open')) { Editor.toggleSidebar(false); return true; }
+    if (Lib.query) { Lib.query = ''; $('#libSearch').value = ''; $('#searchPill').classList.remove('open'); Lib.render(); return true; }
+    if (Lib.up()) return true;
     return false;
   };
   const Cap = window.Capacitor, native = Cap && Cap.isNativePlatform && Cap.isNativePlatform();

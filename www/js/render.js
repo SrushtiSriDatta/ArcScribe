@@ -103,7 +103,12 @@ function drawStroke(ctx, o, darkPaper) {
     return;
   }
   ctx.strokeStyle = o.c; ctx.fillStyle = o.c;
-  const br = o.br || 'ball', k = ctx.getTransform().a || 1;
+  const br = o.br || 'legacy', k = ctx.getTransform().a || 1;
+  if (o.dash) { // dashed / dotted line: constant width
+    ctx.save(); ctx.lineWidth = o.w; ctx.lineCap = 'round';
+    ctx.setLineDash(o.dash === 'dotted' ? [0.01, o.w * 2.4] : [o.w * 4, o.w * 2.6]);
+    pathPts(ctx, p, n); ctx.stroke(); ctx.restore(); return;
+  }
   if (br === 'marker' || br === 'water') {
     ctx.save();
     const passes = br === 'water' ? [[2.6, 0.16, 2.2], [1.5, 0.22, 1]] : [[1.7, 0.88, 0]];
@@ -114,7 +119,10 @@ function drawStroke(ctx, o, darkPaper) {
     }
     ctx.restore(); return;
   }
+  const ps = o.ps == null ? 5 : o.ps;
   const wf = (i, pr) => {
+    if (br === 'natural') return Math.max(0.25, 1 + (pr - 0.5) * ps * 0.17);
+    if (br === 'ball') return 1;
     if (br === 'fountain') return 0.2 + pr * 1.8;
     if (br === 'pencil') return 0.55 + pr * 0.6;
     if (br === 'calli') { const j = Math.min(i, n - 2), a = Math.atan2(p[j * 3 + 4] - p[j * 3 + 1], p[j * 3 + 3] - p[j * 3]); return 0.18 + 1.5 * Math.abs(Math.sin(a - Math.PI / 4)); }
@@ -383,4 +391,52 @@ function splitStroke(o, x, y, r) {
   if (cur.length) out.push(cur);
   if (out.length === 1 && out[0].length === p.length) return null; // untouched
   return out.filter(a => a.length >= 6 || o.tool !== 'hl').map(a => Object.assign({}, o, { id: uid(), p: a }));
+}
+
+// ---------- shape recognition (hold to draw shape) ----------
+function rdp(pts, eps) { // Ramer–Douglas–Peucker on [[x,y],...]
+  if (pts.length < 3) return pts;
+  let dmax = 0, idx = 0; const a = pts[0], b = pts[pts.length - 1];
+  for (let i = 1; i < pts.length - 1; i++) { const d = distSeg(pts[i][0], pts[i][1], a[0], a[1], b[0], b[1]); if (d > dmax) { dmax = d; idx = i; } }
+  if (dmax <= eps) return [a, b];
+  return rdp(pts.slice(0, idx + 1), eps).slice(0, -1).concat(rdp(pts.slice(idx), eps));
+}
+function recognizeShape(o) {
+  const p = o.p, pts = []; for (let i = 0; i < p.length; i += 3) pts.push([p[i], p[i + 1]]);
+  if (pts.length < 4) return null;
+  const b = bbox(Object.assign({}, o, { w: 0 })), diag = Math.hypot(b.w, b.h); if (diag < 12) return null;
+  const a = pts[0], z = pts[pts.length - 1], closed = Math.hypot(a[0] - z[0], a[1] - z[1]) < diag * 0.22;
+  const base = { id: o.id, t: 'sh', c: o.c, w: o.w };
+  if (!closed) {
+    const s = rdp(pts, diag * 0.06);
+    if (s.length === 2) return Object.assign(base, { k: 'line', x1: a[0], y1: a[1], x2: z[0], y2: z[1] });
+    if (s.length === 3) { // arrow-ish: a line with a hook at the end becomes an arrow
+      const L1 = Math.hypot(s[1][0] - s[0][0], s[1][1] - s[0][1]), L2 = Math.hypot(s[2][0] - s[1][0], s[2][1] - s[1][1]);
+      if (L2 < L1 * 0.35) return Object.assign(base, { k: 'arrow', x1: s[0][0], y1: s[0][1], x2: s[1][0], y2: s[1][1] });
+    }
+    return null;
+  }
+  const s = rdp(pts.concat([pts[0]]), diag * 0.09);
+  const corners = s.length - 1;
+  const box = { x1: b.x, y1: b.y, x2: b.x + b.w, y2: b.y + b.h };
+  if (corners === 3) return Object.assign(base, { k: 'triangle' }, box);
+  if (corners === 4) return Object.assign(base, { k: 'rect' }, box);
+  return Object.assign(base, { k: 'circle' }, box);
+}
+// scribble = lots of back-and-forth in a small area
+function isScribble(o) {
+  const p = o.p, n = p.length / 3; if (n < 12) return false;
+  let len = 0, turns = 0, pdx = 0, pdy = 0;
+  for (let i = 3; i < p.length; i += 3) {
+    const dx = p[i] - p[i - 3], dy = p[i + 1] - p[i - 2]; len += Math.hypot(dx, dy);
+    if ((dx * pdx + dy * pdy) < 0 && Math.hypot(dx, dy) > 0.8) turns++;
+    if (Math.hypot(dx, dy) > 0.8) { pdx = dx; pdy = dy; }
+  }
+  const b = bbox(Object.assign({}, o, { w: 0 }));
+  return turns >= 4 && len > 2.6 * Math.hypot(b.w, b.h);
+}
+function isLoop(o) {
+  const p = o.p, n = p.length / 3; if (n < 10) return false;
+  const b = bbox(Object.assign({}, o, { w: 0 })), d = Math.hypot(b.w, b.h);
+  return d > 40 && Math.hypot(p[0] - p[p.length - 3], p[1] - p[p.length - 2]) < d * 0.2 && !isScribble(o);
 }

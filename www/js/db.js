@@ -55,12 +55,13 @@ const Settings = {
   _d: {
     theme: 'system', sort: 'recent', finger: false,
     tpl: 'lined', paper: 'white',
-    pen: { c: '#111827', w: 2.5, br: 'ball' }, hl: { c: '#fde047', w: 18 }, eraser: { w: 16, mode: 'stroke' },
-    shape: { c: '#2563eb', w: 2.5, k: 'rect' }, text: { c: '#111827', fs: 20, ff: 'System' },
-    sticky: { c: '#fef08a' }, tape: { c: '#94a3b8', w: 30 }, laser: { c: '#ef4444' },
+    pen: { c: '#111827', w: 2.5, br: 'natural', ps: 5, stab: 2, dash: '', hold: false, scribble: false, circle: false, sizes: [1.5, 2.5, 4],
+      favs: ['#111827', '#ffffff', '#dc2626', '#22d3ee', '#f97316', '#9333ea', '#2563eb', '#16a34a', '#facc15'] },
+    hl: { c: '#fde047', w: 18, sizes: [12, 18, 28], straight: false, hold: false, stab: 0, favs: ['#fde047', '#86efac', '#93c5fd', '#f9a8d4', '#fdba74'] },
+    eraser: { w: 16, mode: 'stroke', sizes: [8, 16, 36], hlOnly: false },
+    shape: { c: '#2563eb', w: 2.5, k: 'rect', sizes: [1.5, 2.5, 4] }, text: { c: '#111827', fs: 20, ff: 'System' },
+    sticky: { c: '#fef08a' }, tape: { c: '#94a3b8', w: 30, sizes: [20, 30, 45] }, laser: { c: '#ef4444' }, tapUndo: true,
     toolbar: null, orient: 'portrait',
-    penColors: ['#111827', '#2563eb', '#dc2626', '#16a34a', '#9333ea', '#ea580c'],
-    hlColors: ['#fde047', '#86efac', '#93c5fd', '#f9a8d4', '#fdba74'],
   },
   v: {},
   load() {
@@ -69,6 +70,7 @@ const Settings = {
     const d = JSON.parse(JSON.stringify(this._d));
     for (const k in s) d[k] = (d[k] && typeof d[k] === 'object' && !Array.isArray(d[k]) && s[k] && typeof s[k] === 'object') ? Object.assign(d[k], s[k]) : s[k];
     this.v = d;
+    if (!d.v3) { if (d.pen.br === 'ball' || !d.pen.br) d.pen.br = 'natural'; d.v3 = true; this.save(); }
   },
   save() { try { localStorage.setItem('arcscribe.settings', JSON.stringify(this.v)); } catch (e) {} },
 };

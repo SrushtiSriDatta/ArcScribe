@@ -5,75 +5,59 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>ArcScribe</title>
 <meta name="description" content="ArcScribe — free handwriting notes for your tablet">
-<meta name="theme-color" content="#0b1220">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f4f5f7">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
-<!-- ============ LIBRARY ============ -->
+<!-- ============ HOME ============ -->
 <section id="library" class="screen active">
-  <header class="topbar">
-    <div class="brand">
-      <span class="logo"><img src="icons/icon-192.png" alt=""></span>
-      <span class="brand-name">ArcScribe</span>
+  <div class="home-scroll" id="homeScroll">
+    <div class="hero">
+      <div class="hero-top">
+        <button class="pill-btn round" id="homeBack" title="Back"><span data-icon="back"></span></button>
+        <div class="hero-actions">
+          <div class="pill searchpill" id="searchPill">
+            <button class="ib" id="searchBtn" title="Search"><span data-icon="search"></span></button>
+            <input id="libSearch" type="search" placeholder="Search notes and folders">
+            <button class="avatar" id="settingsBtn" title="Settings">S</button>
+          </div>
+        </div>
+      </div>
+      <h1 id="homeTitle">Hello</h1>
+      <p id="homeSub">What’s been on your mind?</p>
     </div>
-    <div class="search">
-      <span class="ico" data-icon="search"></span>
-      <input id="libSearch" type="search" placeholder="Search notebooks and folders">
+    <div class="filters">
+      <button class="flt active" data-f="all">All</button>
+      <button class="flt ic" data-f="fav" title="Favorites"><span data-icon="star"></span></button>
+      <button class="flt ic" data-f="trash" title="Trash"><span data-icon="trash"></span></button>
+      <span class="grow"></span>
+      <button class="ib circ" id="homeMore" title="More"><span data-icon="more-h"></span></button>
     </div>
-    <div class="top-actions">
-      <button class="btn ghost" id="sortBtn" title="Sort"><span data-icon="sort"></span><span class="lbl" id="sortLbl">Recent</span></button>
-      <button class="btn ghost icon" id="settingsBtn" title="Settings"><span data-icon="settings"></span></button>
-      <button class="btn primary" id="newBtn"><span data-icon="plus"></span><span class="lbl">New</span></button>
-    </div>
-  </header>
-  <nav id="crumbs" class="crumbs"></nav>
-  <main id="grid" class="grid"></main>
-  <div id="emptyLib" class="empty hidden">
-    <div class="empty-art"><span data-icon="book"></span></div>
-    <h2>Nothing here yet</h2>
-    <p>Create a notebook, make a folder, or import a PDF to start writing.</p>
-    <div class="row">
-      <button class="btn primary" data-act="newNotebook"><span data-icon="book"></span>New notebook</button>
-      <button class="btn" data-act="newFolder"><span data-icon="folder"></span>New folder</button>
-      <button class="btn" data-act="importPdf"><span data-icon="pdf"></span>Import PDF</button>
+    <main id="grid" class="grid"></main>
+    <div id="emptyLib" class="empty hidden">
+      <div class="empty-art"><span data-icon="book"></span></div>
+      <h2 id="emptyTitle">No notes yet</h2>
+      <p id="emptyText">Tap + to create a note, or import a PDF.</p>
     </div>
   </div>
+  <nav class="pill homenav">
+    <button class="nb active" title="Home"><span data-icon="home"></span></button>
+    <button class="nb" id="navPdf" title="Import PDF"><span data-icon="pdf"></span></button>
+    <button class="nb" id="navSettings" title="Settings"><span data-icon="settings"></span></button>
+  </nav>
+  <button class="fab" id="newBtn" title="New"><span data-icon="plus"></span></button>
 </section>
 
 <!-- ============ EDITOR ============ -->
 <section id="editor" class="screen">
-  <header class="ed-top">
-    <div class="ed-left">
-      <button class="btn ghost icon" id="backBtn" title="Library"><span data-icon="back"></span></button>
-      <button class="btn ghost icon" id="sidebarBtn" title="Pages"><span data-icon="pages"></span></button>
-      <div class="nb-title" id="nbTitle" title="Rename"></div>
-    </div>
-    <div class="tools" id="tools"></div>
-    <div class="ed-right">
-      <button class="tool" id="fingerBtn" title="Draw with finger"><span data-icon="hand"></span></button>
-      <button class="btn ghost icon" id="findBtn" title="Search in notebook"><span data-icon="search"></span></button>
-      <button class="btn ghost icon" id="edMenuBtn" title="More"><span data-icon="more"></span></button>
-    </div>
-  </header>
-
-  <div class="subbar">
-    <div class="sections" id="sections"></div>
-    <div class="toolopts" id="toolopts"></div>
-  </div>
-
   <div class="ed-body">
     <aside id="sidebar" class="sidebar">
-      <div class="sb-head">
-        <span>Pages</span>
-        <button class="btn ghost icon sm" id="sbAdd" title="Add page"><span data-icon="plus"></span></button>
-      </div>
+      <div class="sb-head"><span>Pages</span><button class="ib" id="sbClose"><span data-icon="close"></span></button></div>
+      <div class="sections" id="sections"></div>
       <div id="thumbs" class="thumbs"></div>
     </aside>
     <div id="scroller" class="scroller">
@@ -89,19 +73,51 @@
     </div>
   </div>
 
+  <div class="ed-float" id="edFloat">
+    <button class="pill-btn round" id="backBtn" title="Back"><span data-icon="back"></span></button>
+    <div class="pill navpill">
+      <button class="ib" id="sidebarBtn" title="Pages & sections"><span data-icon="sidebar"></span></button>
+      <button class="ib" id="overviewBtn" title="All pages"><span data-icon="grid4"></span></button>
+      <button class="ib" id="addPageBtn" title="Add page"><span data-icon="addpage"></span></button>
+      <button class="ib" id="findBtn" title="Search"><span data-icon="search"></span></button>
+      <button class="ib" id="tplBtn" title="Template"><span data-icon="layers"></span></button>
+    </div>
+    <div class="pill toolpill" id="toolPill">
+      <button class="ib" id="undoBtn" title="Undo"><span data-icon="undo"></span></button>
+      <button class="ib" id="redoBtn" title="Redo"><span data-icon="redo"></span></button>
+      <button class="ib" id="fingerBtn" title="Draw with finger"><span data-icon="hand"></span></button>
+      <span class="vsep"></span>
+      <div class="tools" id="tools"></div>
+      <button class="ib" id="collapseBtn" title="Hide toolbar"><span data-icon="up"></span></button>
+    </div>
+    <div class="pill rightpill">
+      <button class="ib" id="readBtn" title="Read mode"><span data-icon="eye"></span></button>
+      <button class="ib" id="edMenuBtn" title="More"><span data-icon="more-h"></span></button>
+    </div>
+  </div>
+  <div class="quickbar pill" id="quickbar"></div>
+  <button class="pill-btn round expandbtn hidden" id="expandBtn" title="Show toolbar"><span data-icon="down"></span></button>
+
+  <div class="pill pagearrows" id="pageArrows">
+    <button class="ib sm" id="prevPage" title="Previous page"><span data-icon="up"></span></button>
+    <button class="ib sm" id="nextPage" title="Next page"><span data-icon="down"></span></button>
+  </div>
+  <div class="pill pageinfo" id="pageInfo">
+    <button class="pi-pages" id="pagePill"><b id="piCur">1</b><small id="piTot">1</small></button>
+    <span class="pi-sep"></span>
+    <button class="pi-zoom" id="zoomPill">100%</button>
+  </div>
+
   <div id="zoombox" class="zoombox hidden">
     <div class="zb-bar">
       <span class="zb-t">Zoom box</span>
-      <button class="tool" id="zbLeft" title="Move left"><span data-icon="left"></span></button>
-      <button class="tool" id="zbRight" title="Move right"><span data-icon="right"></span></button>
-      <button class="tool" id="zbEnter" title="Next line"><span data-icon="enter"></span></button>
-      <button class="tool" id="zbClose" title="Close"><span data-icon="close"></span></button>
+      <button class="ib" id="zbLeft" title="Move left"><span data-icon="left"></span></button>
+      <button class="ib" id="zbRight" title="Move right"><span data-icon="right"></span></button>
+      <button class="ib" id="zbEnter" title="Next line"><span data-icon="enter"></span></button>
+      <button class="ib" id="zbClose" title="Close"><span data-icon="close"></span></button>
     </div>
     <canvas id="zbCanvas"></canvas>
   </div>
-  <div class="pagepill" id="pagePill">1 / 1</div>
-  <div class="zoompill" id="zoomPill">100%</div>
-  <button class="fab" id="addPageFab" title="Add page"><span data-icon="plus"></span></button>
 </section>
 
 <input type="file" id="pdfInput" accept="application/pdf" hidden>
@@ -120,6 +136,7 @@
 <script src="js/render.js"></script>
 <script src="js/library.js"></script>
 <script src="js/editor.js"></script>
+<script src="js/penpanel.js"></script>
 <script src="js/io.js"></script>
 <script src="js/main.js"></script>
 </body>

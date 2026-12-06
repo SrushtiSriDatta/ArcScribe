@@ -29,6 +29,12 @@ const UI = {
       items.forEach(it => {
         if (it.sep) { m.appendChild(document.createElement('hr')); return; }
         if (it.head) { const h = document.createElement('div'); h.className = 'mh'; h.textContent = it.head; m.appendChild(h); return; }
+        if (it.card) { const c = document.createElement('div'); c.className = 'mcard'; c.innerHTML = `<div class="mth"></div><div><b>${esc(it.card.title)}</b><small>${esc(it.card.sub || '')}</small></div>`; if (it.card.canvas) c.firstChild.appendChild(it.card.canvas); m.appendChild(c); return; }
+        if (it.row) {
+          const r = document.createElement('div'); r.className = 'mrow';
+          it.row.forEach(x => { const b = document.createElement('button'); b.innerHTML = icon(x.icon) + `<span>${esc(x.label)}</span>`; b.onclick = e => { e.stopPropagation(); this.closeFn = null; this.close(); resolve(x.act); }; r.appendChild(b); });
+          m.appendChild(r); return;
+        }
         const b = document.createElement('button');
         if (it.danger) b.className = 'danger';
         b.innerHTML = (it.icon ? icon(it.icon) : '<span style="width:20px"></span>') + `<span>${esc(it.label)}</span>` + (it.check ? `<span class="chk">${icon('check')}</span>` : '');

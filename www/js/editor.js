@@ -31,6 +31,7 @@ const Editor = {
     this.section = secIds.has(nb.lastSection) ? nb.lastSection : nb.sections[0].id;
     this.undoS = []; this.redoS = []; this.sel = null; this.edit = null; this.hide = null;
     $('#library').classList.remove('active'); $('#editor').classList.add('active');
+    const edEl = $('#editor'); edEl.classList.remove('anim-in'); void edEl.offsetWidth; edEl.classList.add('anim-in');
     $('#findPanel').classList.add('hidden');
     this.horiz = nb.layout === 'h'; this.reading = false;
     const ed = $('#editor'); ed.classList.toggle('layout-h', this.horiz); ed.classList.remove('reading', 'collapsed'); $('#expandBtn').classList.add('hidden');
@@ -65,14 +66,16 @@ const Editor = {
     this.els.forEach(el => this.releaseEl(el)); this.els.clear();
     $('#pages').innerHTML = ''; $('#thumbs').innerHTML = '';
     $('#editor').classList.remove('active'); $('#library').classList.add('active');
+    const lb = $('#library'); lb.classList.remove('anim-back'); void lb.offsetWidth; lb.classList.add('anim-back');
     this.nb = null; Lib.render();
   },
 
   fitZoom() {
     const sc = $('#scroller'), w = sc.clientWidth || innerWidth, h = sc.clientHeight || innerHeight;
-    const pw = this.list && this.list.length ? this.list[0].w : (this.nb && this.nb.orient === 'landscape' ? PAGE_H : PAGE_W);
-    if (this.horiz) { const ph = this.list && this.list.length ? this.list[0].h : PAGE_H; return clamp(Math.min((w - 100) / pw, (h - 200) / ph), 0.3, 2); }
-    return clamp(Math.min((w - 40) / pw, w > h ? 0.9 * (w - 40) / pw * 0.68 : 1.6), 0.35, 1.6);
+    const p0 = this.list && this.list[0], pw = p0 ? p0.w : PAGE_W, ph = p0 ? p0.h : PAGE_H;
+    if (this.horiz) return clamp((h - 170) / ph, 0.3, 2);
+    if (h > w) return clamp(w * 0.74 / pw, 0.35, 2);            // upright tablet: page about 3/4 of the width
+    return clamp(Math.min((h - 30) / ph, (w - 40) / pw), 0.35, 2); // sideways: the whole page height fits
   },
   // ---------------- sections ----------------
   renderSections() {
@@ -169,6 +172,8 @@ const Editor = {
       const el = { div: d, page: p, rendered: false, tok: 0, scale: 0 };
       this.els.set(p.id, el); this.sizeEl(el); this.observer.observe(d);
     });
+    const fab = document.createElement('button'); fab.className = 'addpage-fab'; fab.title = 'Add page'; fab.innerHTML = icon('plus');
+    fab.onclick = () => this.addPage(); host.appendChild(fab);
   },
   sizeEl(el) { el.div.style.width = el.page.w * this.zoom + 'px'; el.div.style.height = el.page.h * this.zoom + 'px'; },
 
@@ -311,6 +316,7 @@ const Editor = {
   async pageMenu(p, anchor) {
     const i = this.list.indexOf(p);
     const items = [
+      { label: p.bm ? 'Remove bookmark' : 'Bookmark page', icon: p.bm ? 'bookmark-fill' : 'bookmark', act: 'bm' },
       { label: 'Add page after', icon: 'plus', act: 'add' },
       { label: 'Duplicate page', icon: 'dup', act: 'dup' },
     ];
@@ -320,6 +326,7 @@ const Editor = {
     if (this.nb.sections.length > 1) items.push({ label: 'Move to section…', icon: 'section', act: 'sec' });
     items.push({ label: 'Save page as image', icon: 'image', act: 'png' }, { label: 'Clear page', icon: 'eraser', act: 'clear' }, { sep: 1 }, { label: 'Delete page', icon: 'trash', act: 'del', danger: true });
     const a = await UI.menu(anchor, items);
+    if (a === 'bm') { p.bm = !p.bm; await DB.put('pages', p); UI.toast(p.bm ? 'Bookmarked' : 'Bookmark removed', 900); }
     if (a === 'add') this.addPage(i);
     if (a === 'dup') this.duplicatePage(p);
     if (a === 'tpl') this.changeTemplate(p);
@@ -428,12 +435,12 @@ const Editor = {
     const sep = () => h.insertAdjacentHTML('beforeend', '<span class="qsep"></span>');
     const sizes = (cfg, max) => (cfg.sizes || []).forEach(w => add(`<span class="bar" style="height:${clamp(w / max * 11, 2.5, 11)}px"></span>`, 'Thickness ' + w, () => { cfg.w = w; save(); }, Math.abs(cfg.w - w) < 0.01 ? 'sel' : ''));
     const colors = (list, cur, onPick, editable) => {
-      list.forEach(c => add(`<span class="sw" style="background:${c}"></span>`, c, () => onPick(c), c === cur ? 'sel' : ''));
+      const shown = editable ? list.slice(0, 5) : list;
+      if (editable && cur && !shown.includes(cur)) shown[shown.length - 1] = cur;
+      shown.forEach(c => add(`<span class="sw" style="background:${c}"></span>`, c, () => onPick(c), c === cur ? 'sel' : ''));
       if (editable) {
-        const b = add(icon('plusc'), 'Add color', () => inp.click());
-        const inp = document.createElement('input'); inp.type = 'color'; inp.value = cur && cur[0] === '#' ? cur : '#000000'; inp.style.cssText = 'position:absolute;opacity:0;width:0;height:0;pointer-events:none';
-        inp.onchange = () => { const c = inp.value; if (!list.includes(c)) { list.push(c); if (list.length > 10) list.shift(); } onPick(c); };
-        b.appendChild(inp);
+        add(icon('plusc'), 'More colors', e => this.colorPop(e.currentTarget, list, cur, onPick, false));
+        add(icon('pencil2'), 'Edit colors', e => this.colorPop(e.currentTarget, list, cur, onPick, true));
       }
     };
     const fontSel = () => {
@@ -524,7 +531,7 @@ const Editor = {
   ptc(cx, cy, el) { const r = el.div.getBoundingClientRect(); return { x: (cx - r.left) / this.zoom, y: (cy - r.top) / this.zoom }; },
 
   down(e) {
-    if (e.target.closest('textarea.tedit, .selbox, .selbar, .tblbar, .lassohint')) return;
+    if (e.target.closest('textarea.tedit, .selbox, .selbar, .tblbar, .lassohint, .addpage-fab')) return;
     const sc = $('#scroller'), touch = e.pointerType === 'touch';
     if (this.reading) return this.gestDown(e);
     if (e.pointerType === 'pen') { this.penDown = true; this.stopInertia(); }
@@ -1331,21 +1338,70 @@ const Editor = {
   collapse(on) { $('#editor').classList.toggle('collapsed', on); $('#expandBtn').classList.toggle('hidden', !on); },
   // ---------------- page overview ----------------
   overview() {
-    const ov = document.createElement('div'); ov.className = 'overview';
-    ov.innerHTML = `<div class="ov-head"><button class="pill-btn round" style="width:46px;height:46px">${icon('back')}</button><h3>${esc(this.nb.name)} · ${this.list.length} pages</h3><button class="btn primary" id="ovAdd">${icon('plus')}Add page</button></div><div class="ov-grid"></div>`;
-    document.body.appendChild(ov);
-    const close = () => ov.remove(); this._ovClose = close;
-    $('.pill-btn', ov).onclick = close;
-    $('#ovAdd', ov).onclick = () => { close(); this.addPage(); };
-    const g = $('.ov-grid', ov);
-    const obs = new IntersectionObserver(en => en.forEach(e => { if (e.isIntersecting && !e.target._done) { e.target._done = true; this.drawThumb(e.target); } }), { root: g, rootMargin: '300px' });
-    this.list.forEach((p, i) => {
-      const t = document.createElement('div'); t.className = 'th' + (i === this.cur ? ' cur' : ''); t.dataset.id = p.id;
-      t.innerHTML = `<div class="tc" style="aspect-ratio:${p.w}/${p.h}"></div><div class="n">${i + 1}</div><button class="tm">${icon('more')}</button>`;
-      t.onclick = e => { if (e.target.closest('.tm')) return; close(); this.scrollToPage(i); };
-      $('.tm', t).onclick = e => { e.stopPropagation(); close(); this.scrollToPage(i); this.pageMenu(p, $('#pageInfo')); };
-      g.appendChild(t); obs.observe(t);
-    });
+    const back = document.createElement('div'); back.className = 'ap-back';
+    const ap = document.createElement('div'); ap.className = 'allpages';
+    document.body.appendChild(back); document.body.appendChild(ap);
+    let mode = 'all', selecting = false; const sel = new Set();
+    const close = () => { back.remove(); ap.remove(); this._ovClose = null; };
+    this._ovClose = close; back.onclick = close;
+    const render = () => {
+      const items = this.list.map((p, i) => ({ p, i })).filter(x => mode === 'all' || x.p.bm);
+      ap.innerHTML = `<div class="ap-head"><button class="ap-title" id="apT">${icon('grid4')}${mode === 'all' ? 'All pages' : 'Bookmarks'}${icon('chev')}</button><span class="grow"></span>
+        <button class="ib" id="apAdd" title="Add page">${icon('plus')}</button><button class="ib ${selecting ? 'active' : ''}" id="apSel" title="Select pages">${icon('checkc')}</button><button class="ib x" id="apX">${icon('close')}</button></div>
+        <div class="ap-grid"></div>${selecting ? `<div class="ap-foot"><button class="btn" id="apDup" ${sel.size ? '' : 'disabled'}>${icon('dup')}Duplicate</button><button class="btn danger" id="apDel" ${sel.size ? '' : 'disabled'}>${icon('trash')}Delete${sel.size ? ` (${sel.size})` : ''}</button></div>` : ''}`;
+      const g = $('.ap-grid', ap);
+      if (!items.length) g.innerHTML = `<div style="grid-column:1/-1;text-align:center;color:var(--muted);padding:40px 10px">No bookmarked pages yet.<br>Tap the bookmark on a page to add it here.</div>`;
+      const obs = new IntersectionObserver(en => en.forEach(e => { if (e.isIntersecting && !e.target._done) { e.target._done = true; this.drawThumb(e.target); } }), { root: g, rootMargin: '300px' });
+      items.forEach(({ p, i }) => {
+        const t = document.createElement('div'); t.className = 'ap-th' + (i === this.cur ? ' cur' : '') + (sel.has(p.id) ? ' sel' : ''); t.dataset.id = p.id;
+        t.innerHTML = `<div class="tc" style="aspect-ratio:${p.w}/${p.h}"></div>${selecting ? '<span class="ck"></span>' : `<button class="bm ${p.bm ? 'on' : ''}" title="Bookmark">${icon(p.bm ? 'bookmark-fill' : 'bookmark')}</button>`}<button class="ap-n">${i + 1}${icon('chev')}</button>`;
+        t.onclick = e => {
+          if (e.target.closest('.bm')) { p.bm = !p.bm; DB.put('pages', p); render(); return; }
+          if (e.target.closest('.ap-n')) { close(); this.scrollToPage(i); this.pageMenu(p, $('#overviewBtn')); return; }
+          if (selecting) { sel.has(p.id) ? sel.delete(p.id) : sel.add(p.id); render(); return; }
+          close(); this.scrollToPage(i);
+        };
+        g.appendChild(t); obs.observe(t);
+      });
+      $('#apX', ap).onclick = close;
+      $('#apAdd', ap).onclick = async () => { await this.addPage(); render(); setTimeout(() => { g.scrollTop = g.scrollHeight; }, 50); };
+      $('#apSel', ap).onclick = () => { selecting = !selecting; sel.clear(); render(); };
+      $('#apT', ap).onclick = async e => { const a = await UI.menu(e.currentTarget, [{ label: 'All pages', icon: 'grid4', act: 'all', check: mode === 'all' }, { label: 'Bookmarks', icon: 'bookmark', act: 'bm', check: mode === 'bm' }]); if (a) { mode = a; render(); } };
+      const del = $('#apDel', ap);
+      if (del) del.onclick = async () => {
+        if (!sel.size || !await UI.confirm(`Delete ${sel.size} page${sel.size === 1 ? '' : 's'}?`, 'They will be deleted permanently.')) return;
+        await DB.delMany('pages', [...sel]); this.pages = this.pages.filter(p => !sel.has(p.id));
+        this.undoS = this.undoS.filter(u => !sel.has(u.pid)); this.redoS = this.redoS.filter(u => !sel.has(u.pid)); this.updateUndoBtns();
+        sel.clear(); selecting = false;
+        if (!this.pages.some(p => p.section === this.section)) await this.loadSection(); else this.refreshList(Math.min(this.cur, this.list.length - 1));
+        render();
+      };
+      const dup = $('#apDup', ap);
+      if (dup) dup.onclick = async () => {
+        const chosen = this.list.filter(p => sel.has(p.id));
+        for (const p of chosen) { const i = this.list.indexOf(p), nx = this.list[i + 1]; const c = JSON.parse(JSON.stringify(p)); c.id = uid(); delete c.bm; c.order = nx ? (p.order + nx.order) / 2 : p.order + 1; this.pages.push(c); await DB.put('pages', c); this.sortList(); }
+        sel.clear(); selecting = false; this.refreshList(this.cur); render(); UI.toast('Pages duplicated');
+      };
+    };
+    render();
+  },
+  // Notewise-style colour popover
+  colorPop(anchor, list, cur, onPick, edit) {
+    const ov = UI.overlay; ov.className = 'overlay'; ov.innerHTML = ''; UI.closeFn = null;
+    const p = document.createElement('div'); p.className = 'colpop'; ov.appendChild(p);
+    ov.onpointerdown = e => { if (e.target === ov) UI.close(); };
+    const pick = c => { const i = list.indexOf(c); if (i > 0) { list.splice(i, 1); list.unshift(c); } else if (i < 0) { list.unshift(c); if (list.length > 16) list.pop(); } Settings.save(); UI.close(); onPick(c); };
+    const draw = () => {
+      p.innerHTML = `<div class="cp-h">Color<span class="grow"></span><label class="ib" title="Add color">${icon('plus')}<input type="color" id="cpAdd" value="${cur && cur[0] === '#' ? cur : '#000000'}" style="position:absolute;opacity:0;width:0;height:0"></label><button class="ib ${edit ? 'active' : ''}" id="cpEdit" title="Edit colors">${icon('listic')}</button></div>
+        <div class="cp-row">${list.map((c, i) => `<button class="sw ${c === cur ? 'active' : ''}" data-i="${i}" style="background:${c}">${edit && list.length > 1 ? '<span class="rm">×</span>' : ''}</button>`).join('')}<label class="sw rainbow" title="Custom color"><input type="color" id="cpRb" value="${cur && cur[0] === '#' ? cur : '#000000'}" style="position:absolute;opacity:0;width:0;height:0"></label></div>`;
+      $$('[data-i]', p).forEach(b => b.onclick = () => { const c = list[+b.dataset.i]; if (edit) { if (list.length > 1) { list.splice(+b.dataset.i, 1); Settings.save(); this.renderToolOpts(); draw(); } } else pick(c); });
+      $('#cpAdd', p).onchange = e => pick(e.target.value);
+      $('#cpRb', p).onchange = e => pick(e.target.value);
+      $('#cpEdit', p).onclick = () => { edit = !edit; draw(); };
+    };
+    draw();
+    const r = anchor.getBoundingClientRect(), w = p.offsetWidth;
+    p.style.left = clamp(r.left + r.width / 2 - w / 2, 12, innerWidth - w - 12) + 'px'; p.style.top = r.bottom + 10 + 'px';
   },
   async appendPdf(file) {
     const pages = await IO.pdfToPages(file, this.nb.id, this.section, this.list[this.list.length - 1].order);

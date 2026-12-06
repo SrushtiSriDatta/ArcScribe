@@ -111,9 +111,18 @@ const Lib = {
       return b.updated - a.updated;
     });
     const f = this.folder ? this.byId(this.folder) : null;
-    $('#homeTitle').textContent = this.filter === 'trash' ? 'Trash' : this.filter === 'fav' ? 'Favorites' : f ? f.name : 'Hello';
-    $('#homeSub').textContent = this.filter === 'trash' ? `Items are deleted forever after ${TRASH_DAYS} days.` : this.filter === 'fav' ? 'Your starred notes and folders' : f ? `${list.length} item${list.length === 1 ? '' : 's'}` : 'What’s been on your mind?';
-    $('#homeBack').classList.toggle('hidden', !f && this.filter === 'all');
+    $('#homeTitle').textContent = 'Hello';
+    $('#homeSub').textContent = this.filter === 'trash' ? `Trash: items are deleted forever after ${TRASH_DAYS} days.` : 'What’s been on your mind?';
+    $('#homeBack').classList.add('hidden');
+    // inside a folder: show ⌂ › Folder › Sub-folder instead of the tabs
+    const inF = !!f && this.filter === 'all' && !q, cr = $('#crumbs');
+    $('.filters').classList.toggle('infolder', inF); cr.classList.toggle('hidden', !inF);
+    if (inF) {
+      cr.innerHTML = '';
+      const btn = (html, id, cls) => { const b = document.createElement('button'); b.innerHTML = html; if (cls) b.className = cls; b.onclick = () => { this.folder = id; this.render(); }; cr.appendChild(b); };
+      btn(icon('home'), null, 'home');
+      this.pathOf(f.id).forEach(x => { cr.insertAdjacentHTML('beforeend', `<span class="sl">${icon('chev')}</span>`); btn(esc(x.name), x.id); });
+    }
     const empty = !list.length;
     $('#emptyLib').classList.toggle('hidden', !empty);
     if (empty) {

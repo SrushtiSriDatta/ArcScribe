@@ -64,6 +64,7 @@ async function start() {
   $('#overviewBtn').onclick = () => Editor.overview();
   $('#addPageBtn').onclick = () => Editor.addPage(Editor.cur);
   $('#tplBtn').onclick = () => { const p = Editor.list[Editor.cur]; if (p.pdf) UI.toast('PDF pages keep their own background'); else Editor.changeTemplate(p); };
+  $('#layoutBtn').onclick = () => Editor.layoutDialog();
   $('#undoBtn').onclick = () => Editor.undo();
   $('#redoBtn').onclick = () => Editor.redo();
   $('#fingerBtn').onclick = () => Editor.toggleFinger();

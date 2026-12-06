@@ -1,5 +1,11 @@
 // Inline SVG icon set (24x24, stroke based)
 const ICONS = {
+  bookmark:'<path d="M6 3h12v18l-6-4.5L6 21z"/>',
+  'bookmark-fill':'<path fill="currentColor" d="M6 3h12v18l-6-4.5L6 21z"/>',
+  checkc:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  chev:'<path d="m7 10 5 5 5-5"/>',
+  listic:'<path d="M5 7h14M5 12h14M5 17h14"/>',
+  pencil2:'<path d="M15 4l5 5L9 20H4v-5z"/>',
   star:'<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>',
   'star-fill':'<path fill="currentColor" d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>',
   'more-h':'<circle cx="5" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="19" cy="12" r="1.2" fill="currentColor"/>',

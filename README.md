@@ -1,35 +1,47 @@
 # ArcScribe
 
-A free handwriting note-taking app for tablets, inspired by Notewise. It installs like a normal app from Chrome, works offline, and keeps all notes on your device.
+A free handwriting note-taking app for Android tablets, inspired by Notewise. It installs as a real Android app, works fully offline, and keeps your notes on your tablet.
+
+## Install on your tablet
+
+1. On the tablet, open **https://github.com/SrushtiSriDatta/arcscribe/releases/latest/download/ArcScribe.apk**
+2. Open the downloaded file. If Android asks, allow your browser or Files app to **install unknown apps**, then tap **Install**.
+3. To update later, download the newest APK the same way and install it over the old one. Your notes stay.
+
+Every push to `main` builds a new APK automatically (see the **Actions** tab) and publishes it under **Releases**.
 
 ## Features
 
-- **Unlimited folders, notebooks and pages.** Folders can go inside folders, as deep as you like.
-- **Sections (OneNote-style).** Each notebook has colored section tabs, and pages can move between sections.
-- **Pen** with pressure, colors and size. **Highlighter** that sits under your ink.
-- **Eraser** that removes whole strokes or erases precisely.
-- **Lasso** to select, move, resize, recolor, cut, copy, paste and duplicate.
-- **Shapes:** line, arrow, rectangle, ellipse, triangle.
-- **Text boxes** and **images**.
-- **Templates:** blank, lined, narrow lined, grid, dotted, Cornell. **Paper:** white, cream, gray, dark.
-- **PDF:** import a PDF as a notebook, add PDF pages to any notebook, and write on them.
-- **Export** a notebook or section as PDF, or a page as PNG.
-- **Backup & restore** everything as one file.
-- **Palm rejection:** with finger drawing off, fingers scroll and pinch-zoom while only the stylus writes.
-- Page sidebar with thumbnails, add/duplicate/reorder/delete pages, search typed text, undo/redo, and light/dark theme.
+**Organize:** unlimited folders (nested), notebooks, sections (OneNote-style tabs) and pages · pin to top · sort · search · portrait or landscape pages.
 
-## Install on an Android tablet
+**Write and draw:**
+- Pen with pressure and 6 brushes: ballpoint, fountain pen, pencil, marker, calligraphy, watercolor
+- Highlighter (under the ink) · eraser (whole stroke or precise)
+- Lasso: move, resize, recolor, cut, copy, paste, duplicate
+- Shapes: line, arrow, rectangle, ellipse, triangle
+- Ruler: drag with one finger, rotate with two; strokes next to its edge come out straight
+- Zoom box: write big at the bottom and it lands small on the page, with auto-advance
 
-1. Open the GitHub Pages link in **Chrome**.
-2. Tap **⋮ → Install app** (or **Add to Home screen**).
-3. ArcScribe gets its own icon and opens full screen like any other app. After the first visit it works without internet.
+**Add things:** text boxes in 13 fonts (including handwriting fonts and Kannada) · sticky notes · tables (add or remove rows and columns, header row) · stickers · images · tape that hides answers until you tap it · laser pointer for presenting.
 
-## Keyboard shortcuts
+**Pages:** blank, lined, narrow, grid, dotted and Cornell templates · white, cream, gray and dark paper · page sidebar with thumbnails · add, duplicate, reorder, rotate, move between sections, delete.
 
-`P` pen · `H` highlighter · `E` eraser · `L` lasso · `S` shapes · `T` text · `Ctrl+Z` / `Ctrl+Y` undo/redo · `Ctrl+C/X/V` copy/cut/paste · `Delete` removes the selection.
+**PDF:** import a PDF as a notebook, or add PDF pages to any notebook, and write on them.
 
-## Tech
+**Share and save:** export a notebook or section as PDF, or a page as PNG. Backup and restore everything as one file. On Android these open the share sheet, so you can save to Files or Drive.
 
-Plain HTML, CSS and JavaScript with no build step. Notes are stored in IndexedDB. PDF.js and jsPDF are bundled in `lib/`.
+**Comfort:** palm rejection (with finger drawing off, fingers scroll and pinch-zoom, only the stylus writes) · customizable toolbar · undo/redo · light and dark theme.
+
+## Build it yourself
+
+Needs Node 24, JDK 21 and the Android SDK.
+
+```
+npm ci
+npx cap sync android
+cd android && ./gradlew assembleRelease
+```
+
+The app itself is plain HTML, CSS and JavaScript in `www/`. The Android wrapper is [Capacitor](https://capacitorjs.com).
 
 © Srushti Sridatta

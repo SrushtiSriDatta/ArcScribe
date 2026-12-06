@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>ArcScribe</title>
+<meta name="description" content="ArcScribe — free handwriting notes for your tablet">
+<meta name="theme-color" content="#0b1220">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ============ LIBRARY ============ -->
+<section id="library" class="screen active">
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo"><img src="icons/icon-192.png" alt=""></span>
+      <span class="brand-name">ArcScribe</span>
+    </div>
+    <div class="search">
+      <span class="ico" data-icon="search"></span>
+      <input id="libSearch" type="search" placeholder="Search notebooks and folders">
+    </div>
+    <div class="top-actions">
+      <button class="btn ghost" id="sortBtn" title="Sort"><span data-icon="sort"></span><span class="lbl" id="sortLbl">Recent</span></button>
+      <button class="btn ghost icon" id="settingsBtn" title="Settings"><span data-icon="settings"></span></button>
+      <button class="btn primary" id="newBtn"><span data-icon="plus"></span><span class="lbl">New</span></button>
+    </div>
+  </header>
+  <nav id="crumbs" class="crumbs"></nav>
+  <main id="grid" class="grid"></main>
+  <div id="emptyLib" class="empty hidden">
+    <div class="empty-art"><span data-icon="book"></span></div>
+    <h2>Nothing here yet</h2>
+    <p>Create a notebook, make a folder, or import a PDF to start writing.</p>
+    <div class="row">
+      <button class="btn primary" data-act="newNotebook"><span data-icon="book"></span>New notebook</button>
+      <button class="btn" data-act="newFolder"><span data-icon="folder"></span>New folder</button>
+      <button class="btn" data-act="importPdf"><span data-icon="pdf"></span>Import PDF</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ EDITOR ============ -->
+<section id="editor" class="screen">
+  <header class="ed-top">
+    <div class="ed-left">
+      <button class="btn ghost icon" id="backBtn" title="Library"><span data-icon="back"></span></button>
+      <button class="btn ghost icon" id="sidebarBtn" title="Pages"><span data-icon="pages"></span></button>
+      <div class="nb-title" id="nbTitle" title="Rename"></div>
+    </div>
+    <div class="tools" id="tools"></div>
+    <div class="ed-right">
+      <button class="tool" id="fingerBtn" title="Draw with finger"><span data-icon="hand"></span></button>
+      <button class="btn ghost icon" id="findBtn" title="Search in notebook"><span data-icon="search"></span></button>
+      <button class="btn ghost icon" id="edMenuBtn" title="More"><span data-icon="more"></span></button>
+    </div>
+  </header>
+
+  <div class="subbar">
+    <div class="sections" id="sections"></div>
+    <div class="toolopts" id="toolopts"></div>
+  </div>
+
+  <div class="ed-body">
+    <aside id="sidebar" class="sidebar">
+      <div class="sb-head">
+        <span>Pages</span>
+        <button class="btn ghost icon sm" id="sbAdd" title="Add page"><span data-icon="plus"></span></button>
+      </div>
+      <div id="thumbs" class="thumbs"></div>
+    </aside>
+    <div id="scroller" class="scroller">
+      <div id="pages" class="pages"></div>
+    </div>
+    <div id="ruler" class="ruler hidden"><div class="rbody"></div><div class="rangle">0°</div></div>
+    <div id="findPanel" class="findpanel hidden">
+      <div class="search">
+        <span class="ico" data-icon="search"></span>
+        <input id="findInput" type="search" placeholder="Find typed text">
+      </div>
+      <div id="findResults" class="find-results"></div>
+    </div>
+  </div>
+
+  <div id="zoombox" class="zoombox hidden">
+    <div class="zb-bar">
+      <span class="zb-t">Zoom box</span>
+      <button class="tool" id="zbLeft" title="Move left"><span data-icon="left"></span></button>
+      <button class="tool" id="zbRight" title="Move right"><span data-icon="right"></span></button>
+      <button class="tool" id="zbEnter" title="Next line"><span data-icon="enter"></span></button>
+      <button class="tool" id="zbClose" title="Close"><span data-icon="close"></span></button>
+    </div>
+    <canvas id="zbCanvas"></canvas>
+  </div>
+  <div class="pagepill" id="pagePill">1 / 1</div>
+  <div class="zoompill" id="zoomPill">100%</div>
+  <button class="fab" id="addPageFab" title="Add page"><span data-icon="plus"></span></button>
+</section>
+
+<input type="file" id="pdfInput" accept="application/pdf" hidden>
+<input type="file" id="pdfAppendInput" accept="application/pdf" hidden>
+<input type="file" id="imgInput" accept="image/*" hidden>
+<input type="file" id="restoreInput" accept=".json,application/json" hidden>
+
+<div id="overlay" class="overlay hidden"></div>
+<div id="toast" class="toast"></div>
+
+<script src="lib/pdf.min.js"></script>
+<script src="lib/jspdf.umd.min.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/db.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/render.js"></script>
+<script src="js/library.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/io.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

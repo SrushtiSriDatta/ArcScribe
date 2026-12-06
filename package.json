@@ -1,0 +1,21 @@
+{
+  "name": "arcscribe",
+  "version": "2.0.0",
+  "private": true,
+  "description": "ArcScribe - free handwriting notes app for Android tablets",
+  "author": "Srushti Sridatta",
+  "scripts": {
+    "sync": "cap sync android",
+    "apk": "cap sync android && cd android && ./gradlew assembleRelease"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.1.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.1.0"
+  }
+}

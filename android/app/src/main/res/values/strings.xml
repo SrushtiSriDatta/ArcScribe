@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ArcScribe</string>
+    <string name="title_activity_main">ArcScribe</string>
+    <string name="package_name">com.srushtisridatta.arcscribe</string>
+    <string name="custom_url_scheme">com.srushtisridatta.arcscribe</string>
+</resources>

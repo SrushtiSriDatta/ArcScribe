@@ -1,0 +1,10 @@
+{
+  "appId": "com.srushtisridatta.arcscribe",
+  "appName": "ArcScribe",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#0b1220",
+    "allowMixedContent": false,
+    "captureInput": true
+  }
+}

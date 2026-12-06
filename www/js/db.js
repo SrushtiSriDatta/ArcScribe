@@ -61,7 +61,7 @@ const Settings = {
     eraser: { w: 16, mode: 'stroke', sizes: [8, 16, 36], hlOnly: false },
     shape: { c: '#2563eb', w: 2.5, k: 'rect', sizes: [1.5, 2.5, 4] }, text: { c: '#111827', fs: 20, ff: 'System' },
     sticky: { c: '#fef08a' }, tape: { c: '#94a3b8', w: 30, sizes: [20, 30, 45] }, laser: { c: '#ef4444' }, tapUndo: true,
-    toolbar: null, orient: 'portrait',
+    toolbar: null, orient: 'portrait', dens: 5, lw: 5, size: 'a4', bgImg: null, customTpls: [],
   },
   v: {},
   load() {

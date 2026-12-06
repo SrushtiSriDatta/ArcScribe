@@ -41,6 +41,17 @@ const Editor = {
     this.updateFinger(); this.updateUndoBtns();
     this.renderSections();
     await this.loadSection();
+    this.matchInkToPaper();
+  },
+  // white ink on dark paper, dark ink on light paper
+  matchInkToPaper() {
+    const p = this.list[0]; if (!p || p.pdf) return;
+    const lum = c => { const n = parseInt(c.slice(1), 16); return ((n >> 16 & 255) * 0.299 + (n >> 8 & 255) * 0.587 + (n & 255) * 0.114) / 255; };
+    const pen = Settings.v.pen, c = pen.c && pen.c[0] === '#' && pen.c.length === 7 ? pen.c : '#111827';
+    if (isDarkPaper(p) && lum(c) < 0.25) pen.c = '#ffffff';
+    else if (!isDarkPaper(p) && lum(c) > 0.9) pen.c = '#111827';
+    else return;
+    Settings.save(); this.renderToolOpts();
   },
 
   async close() {
@@ -86,7 +97,7 @@ const Editor = {
     const n = await UI.prompt('New section', `Section ${this.nb.sections.length + 1}`, 'Create'); if (!n) return;
     const s = { id: uid(), name: n, color: SECTION_COLORS[this.nb.sections.length % SECTION_COLORS.length] };
     this.nb.sections.push(s);
-    const p = makePage(this.nb.id, s.id, 1, this.nb.tpl || Settings.v.tpl, this.nb.paper || Settings.v.paper, this.nb.orient);
+    const p = styledPage(this.nb.id, s.id, 1, this.nb.style || defaultStyle());
     this.pages.push(p); await DB.put('pages', p); await Lib.save(this.nb);
     this.switchSection(s.id);
   },
@@ -128,7 +139,7 @@ const Editor = {
   async loadSection() {
     this.sortList();
     if (!this.list.length) {
-      const p = makePage(this.nb.id, this.section, 1, this.nb.tpl || Settings.v.tpl, this.nb.paper || Settings.v.paper, this.nb.orient);
+      const p = styledPage(this.nb.id, this.section, 1, this.nb.style || defaultStyle());
       this.pages.push(p); await DB.put('pages', p); this.sortList();
     }
     this.buildPages();
@@ -240,7 +251,7 @@ const Editor = {
     const i = after == null ? this.list.length - 1 : after;
     const a = this.list[i], b = this.list[i + 1];
     const order = b ? (a.order + b.order) / 2 : a.order + 1;
-    const p = makePage(this.nb.id, this.section, order, a.pdf ? (this.nb.tpl || 'lined') : a.tpl, a.pdf ? (this.nb.paper || 'white') : a.paper, a.pdf ? this.nb.orient : (a.w > a.h ? 'landscape' : 'portrait'));
+    const p = styledPage(this.nb.id, this.section, order, a.pdf ? (this.nb.style || defaultStyle()) : styleOf(a));
     this.pages.push(p); await DB.put('pages', p); Lib.touch(this.nb.id);
     this.refreshList(i + 1);
   },
@@ -275,11 +286,27 @@ const Editor = {
     UI.toast('Page moved to ' + this.nb.sections.find(s => s.id === a).name);
   },
   async changeTemplate(p) {
-    const r = await UI.pickTemplate(p.tpl, p.paper); if (!r) return;
-    const targets = r.scope === 'section' ? this.list.filter(x => !x.pdf) : [p];
-    targets.forEach(x => { x.tpl = r.tpl; x.paper = r.paper; this.dirtySet.add(x); const el = this.els.get(x.id); if (el && el.rendered) { this.drawBg(el); this.drawInk(el); } });
-    if (r.scope === 'section') { this.nb.tpl = r.tpl; this.nb.paper = r.paper; Lib.save(this.nb); }
-    this.flush(); this.buildThumbs();
+    if (p.pdf) return UI.toast('PDF pages keep their own background');
+    const r = await TemplatePicker.open(styleOf(p)); if (!r) return;
+    const st = r.style, nb = this.nb;
+    if (r.scope === 'default') {
+      Object.assign(Settings.v, { tpl: st.tpl, paper: st.paper, dens: st.dens, lw: st.lw, size: st.size, orient: st.orient, bgImg: st.bgImg }); Settings.save();
+      UI.toast('New notes will use this template'); r.scope = 'page';
+    }
+    const targets = (r.scope === 'section' ? this.list : r.scope === 'note' ? this.pages : [p]).filter(x => !x.pdf);
+    const [w, h] = sizeDims(st.size, st.orient); let resized = false;
+    targets.forEach(x => {
+      x.tpl = st.tpl; x.paper = st.paper; x.dens = st.dens; x.lw = st.lw;
+      if (st.bgImg) x.bgImg = st.bgImg; else delete x.bgImg;
+      if (x.w !== w || x.h !== h) { x.w = w; x.h = h; resized = true; }
+      this.dirtySet.add(x);
+    });
+    nb.style = st; nb.tpl = st.tpl; nb.paper = st.paper; await Lib.save(nb);
+    await this.flush();
+    if (resized) this.refreshList(this.cur);
+    else targets.forEach(x => { const el = this.els.get(x.id); if (el && el.rendered) { this.drawBg(el); this.drawInk(el); } });
+    if (this.zb) this.drawZb();
+    this.buildThumbs();
   },
   async pageMenu(p, anchor) {
     const i = this.list.indexOf(p);
@@ -1318,6 +1345,10 @@ const Editor = {
   },
 };
 
-window.onImageLoaded = b => Editor.els.forEach(el => { if (el.rendered && el.page.objects.some(o => o.t === 'im' && o.b === b)) Editor.drawInk(el); });
+window.onImageLoaded = b => Editor.els.forEach(el => {
+  if (!el.rendered) return;
+  if (el.page.bgImg === b) Editor.drawBg(el);
+  if (el.page.objects.some(o => o.t === 'im' && o.b === b)) Editor.drawInk(el);
+});
 
 window.onFontLoaded = () => { Editor.els.forEach(el => { if (el.rendered) Editor.drawInk(el); }); if (Editor.zb) Editor.drawZb(); };

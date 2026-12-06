@@ -1,46 +1,89 @@
 // Drawing of paper, ink, shapes, text and images. All coordinates are in page units (A4 = 794 x 1123).
 const PAGE_W = 794, PAGE_H = 1123;
-const TEMPLATES = { blank: 'Blank', lined: 'Lined', narrow: 'Narrow lined', grid: 'Grid', dotted: 'Dotted', cornell: 'Cornell' };
+const TEMPLATE_GROUPS = [
+  ['Basic', [['blank', 'Blank'], ['lined', 'Rule'], ['grid', 'Grid'], ['dotted', 'Dot']]],
+  ['Education', [['hex', 'Hexagonal Grid'], ['cornell', 'Cornell A'], ['cornellb', 'Cornell B'], ['legal', 'Legal'], ['engineering', 'Engineering']]],
+  ['Music', [['music', 'Music Score'], ['tab', 'Guitar Tablature'], ['guitar', 'Guitar Score']]],
+];
+const TEMPLATES = { narrow: 'Narrow lined' }; TEMPLATE_GROUPS.forEach(([, l]) => l.forEach(([k, n]) => TEMPLATES[k] = n));
+// line colors are worked out from the paper color
 const PAPERS = {
-  white: { name: 'White', bg: '#ffffff', line: '#cfdcec', dot: '#b8c4d4', margin: '#f3b4b4', dark: false },
-  cream: { name: 'Cream', bg: '#fbf6e9', line: '#dcd3bd', dot: '#c9bfa6', margin: '#eab3a3', dark: false },
-  gray: { name: 'Gray', bg: '#eef0f3', line: '#d2d7df', dot: '#b9c0ca', margin: '#e8b4b4', dark: false },
-  dark: { name: 'Dark', bg: '#1c2230', line: '#323b4e', dot: '#465068', margin: '#5b3a46', dark: true },
+  white: { name: 'White', bg: '#ffffff' },
+  cream: { name: 'Cream', bg: '#faf6ea' },
+  tan: { name: 'Kraft', bg: '#d9c6a3' },
+  blue: { name: 'Mist', bg: '#dfe5ef' },
+  charcoal: { name: 'Charcoal', bg: '#2f2f31', dark: true },
+  black: { name: 'Black', bg: '#000000', dark: true },
+  // older papers, still drawn for existing pages
+  gray: { name: 'Gray', bg: '#eef0f3', hidden: true },
+  dark: { name: 'Dark', bg: '#1c2230', dark: true, hidden: true },
 };
-const isDarkPaper = p => !p.pdf && PAPERS[p.paper || 'white'] && PAPERS[p.paper || 'white'].dark;
+const PAGE_SIZES = [['a4', 'A4', 794, 1123], ['letter', 'Letter', 816, 1056], ['a5', 'A5', 559, 794], ['a3', 'A3', 1123, 1587], ['square', 'Square', 900, 900], ['wide', '16:9', 1280, 720]];
+const isDarkPaper = p => !p.pdf && !!(PAPERS[p.paper || 'white'] || {}).dark;
+const paperInk = P => P.dark ? { line: 'rgba(255,255,255,.17)', bold: 'rgba(255,255,255,.3)', dot: 'rgba(255,255,255,.3)', margin: 'rgba(248,113,113,.45)' }
+  : { line: 'rgba(30,64,120,.17)', bold: 'rgba(30,64,120,.32)', dot: 'rgba(30,41,59,.35)', margin: 'rgba(220,38,38,.4)' };
 
 function drawPaperBg(ctx, page, s) {
-  const P = PAPERS[page.paper] || PAPERS.white;
-  const w = page.w, h = page.h, lw = Math.max(0.6, 1 / s);
+  const P = PAPERS[page.paper] || PAPERS.white, C = paperInk(P);
+  const w = page.w, h = page.h;
+  const k = 0.6 + (page.dens || 5) * 0.08;               // density: 1 (tight) … 10 (wide)
+  const lw = Math.max(0.5 / s, (page.lw || 5) / 5);       // line width: 1 … 10
   ctx.fillStyle = P.bg; ctx.fillRect(0, 0, w, h);
-  ctx.lineWidth = lw; ctx.strokeStyle = P.line;
-  const hlines = (gap, top) => { ctx.beginPath(); for (let y = top; y < h - 20; y += gap) { ctx.moveTo(0, y); ctx.lineTo(w, y); } ctx.stroke(); };
+  if (page.bgImg) { const bm = ImgCache.get(page.bgImg); if (bm) ctx.drawImage(bm, 0, 0, w, h); return; }
+  ctx.lineWidth = lw; ctx.strokeStyle = C.line;
+  const H = (gap, top, bottom = h, x0 = 0, x1 = w) => { ctx.beginPath(); for (let y = top; y < bottom - 4; y += gap) { ctx.moveTo(x0, y); ctx.lineTo(x1, y); } ctx.stroke(); };
+  const V = (x, y0 = 0, y1 = h) => { ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke(); };
+  const gridLines = (g, x0 = 0, y0 = 0, x1 = w, y1 = h) => { ctx.beginPath(); for (let x = x0 + g; x < x1 - 0.5; x += g) { ctx.moveTo(x, y0); ctx.lineTo(x, y1); } for (let y = y0 + g; y < y1 - 0.5; y += g) { ctx.moveTo(x0, y); ctx.lineTo(x1, y); } ctx.stroke(); };
   switch (page.tpl) {
-    case 'lined':
-      hlines(34, 120);
-      ctx.strokeStyle = P.margin; ctx.beginPath(); ctx.moveTo(84, 0); ctx.lineTo(84, h); ctx.stroke(); break;
-    case 'narrow':
-      hlines(26, 100);
-      ctx.strokeStyle = P.margin; ctx.beginPath(); ctx.moveTo(70, 0); ctx.lineTo(70, h); ctx.stroke(); break;
-    case 'grid': {
-      ctx.beginPath(); const g = 26;
-      for (let x = g; x < w; x += g) { ctx.moveTo(x, 0); ctx.lineTo(x, h); }
-      for (let y = g; y < h; y += g) { ctx.moveTo(0, y); ctx.lineTo(w, y); }
+    case 'lined': H(32 * k, 96); break;
+    case 'narrow': H(26 * k, 90); ctx.strokeStyle = C.margin; V(70); break;
+    case 'grid': gridLines(26 * k); break;
+    case 'dotted': {
+      ctx.fillStyle = C.dot; const g = 26 * k, r = Math.max(1.2, 1.4 / s) * (page.lw || 5) / 5 + 0.4;
+      for (let x = g; x < w; x += g) for (let y = g; y < h; y += g) ctx.fillRect(x - r / 2, y - r / 2, r, r);
+      break;
+    }
+    case 'hex': {
+      const r = 22 * k, hw = Math.sqrt(3) * r; ctx.beginPath();
+      for (let row = 0, y = 0; y < h + r; row++, y += r * 1.5) for (let x = (row % 2) * hw / 2; x < w + hw; x += hw) {
+        for (let i = 0; i <= 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3, px = x + r * Math.cos(a), py = y + r * Math.sin(a); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+      }
       ctx.stroke(); break;
     }
-    case 'dotted': {
-      ctx.fillStyle = P.dot; const g = 26, r = Math.max(1.1, 1.2 / s);
-      for (let x = g; x < w; x += g) for (let y = g; y < h; y += g) { ctx.fillRect(x - r / 2, y - r / 2, r, r); }
-      break;
+    case 'cornell': { // A: cue column + summary box
+      const top = 90, bot = h - 210, col = w * 0.3;
+      H(32 * k, top + 32 * k, bot, 0, w);
+      ctx.strokeStyle = C.bold; ctx.lineWidth = lw * 1.5; V(col, top, bot);
+      ctx.beginPath(); ctx.moveTo(0, top); ctx.lineTo(w, top); ctx.moveTo(0, bot); ctx.lineTo(w, bot); ctx.stroke(); break;
     }
-    case 'cornell':
-      hlines(34, 120);
-      ctx.strokeStyle = P.margin; ctx.lineWidth = lw * 1.6; ctx.beginPath();
-      ctx.moveTo(0, 96); ctx.lineTo(w, 96);
-      ctx.moveTo(220, 96); ctx.lineTo(220, h - 230);
-      ctx.moveTo(0, h - 230); ctx.lineTo(w, h - 230); ctx.stroke();
-      ctx.fillStyle = P.bg; ctx.fillRect(0, h - 229, w, 228);
-      break;
+    case 'cornellb': { // B: narrow cue column, full-height lines, summary at the bottom
+      const top = 120, bot = h - 160, col = w * 0.24;
+      H(32 * k, top + 32 * k, bot, col, w);
+      ctx.strokeStyle = C.bold; ctx.lineWidth = lw * 1.5; V(col, top, bot);
+      ctx.beginPath(); ctx.moveTo(0, top); ctx.lineTo(w, top); ctx.moveTo(0, bot); ctx.lineTo(w, bot); ctx.stroke(); break;
+    }
+    case 'legal': H(32 * k, 110); ctx.strokeStyle = C.margin; ctx.lineWidth = lw * 1.2; V(96); V(102); break;
+    case 'engineering': {
+      const m = 50, g = 13 * k, x1 = m + Math.floor((w - 2 * m) / (g * 5)) * g * 5, y1 = 110 + Math.floor((h - 160) / (g * 5)) * g * 5;
+      gridLines(g, m, 110, x1, y1);
+      ctx.strokeStyle = C.bold; ctx.beginPath();
+      for (let x = m; x <= x1 + 0.5; x += g * 5) { ctx.moveTo(x, 110); ctx.lineTo(x, y1); }
+      for (let y = 110; y <= y1 + 0.5; y += g * 5) { ctx.moveTo(m, y); ctx.lineTo(x1, y); }
+      ctx.stroke(); ctx.beginPath(); ctx.moveTo(m, 80); ctx.lineTo(x1, 80); ctx.stroke(); break;
+    }
+    case 'music': case 'tab': case 'guitar': {
+      const gap = (page.tpl === 'tab' ? 10 : 9) * k, staff = (page.tpl === 'tab' ? 6 : 5) - 1;
+      const groups = page.tpl === 'guitar' ? [[5, 9 * k], [6, 10 * k]] : [[staff + 1, gap]];
+      const blockH = groups.reduce((t, [n, g]) => t + (n - 1) * g, 0) + (groups.length - 1) * 24 * k;
+      const space = page.tpl === 'guitar' ? 70 * k : 46 * k;
+      ctx.beginPath();
+      for (let y = 90; y + blockH < h - 60; y += blockH + space) {
+        let yy = y;
+        groups.forEach(([n, g], gi) => { for (let i = 0; i < n; i++) { ctx.moveTo(56, yy + i * g); ctx.lineTo(w - 56, yy + i * g); } yy += (n - 1) * g + 24 * k; });
+        if (page.tpl === 'guitar') { ctx.moveTo(56, y); ctx.lineTo(56, y + blockH); ctx.moveTo(w - 56, y); ctx.lineTo(w - 56, y + blockH); }
+      }
+      ctx.stroke(); break;
+    }
   }
 }
 
@@ -296,13 +339,13 @@ async function renderPageFull(canvas, page, scale) {
   canvas.width = Math.round(page.w * scale); canvas.height = Math.round(page.h * scale);
   const ctx = canvas.getContext('2d');
   if (page.pdf) { try { await drawPdfBg(ctx, page, scale); } catch (e) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); } }
-  ctx.save(); ctx.scale(scale, scale);
-  if (!page.pdf) drawPaperBg(ctx, page, scale);
   // make sure images are decoded before drawing (export)
-  const ims = page.objects.filter(o => o.t === 'im' && !ImgCache.m.has(o.b));
+  const ims = page.objects.filter(o => o.t === 'im' && !ImgCache.m.has(o.b)).concat(page.bgImg && !ImgCache.m.has(page.bgImg) ? [{ b: page.bgImg }] : []);
   if (ims.length) {
     await Promise.all(ims.map(async o => { const rec = await DB.get('blobs', o.b); if (rec) ImgCache.m.set(o.b, await createImageBitmap(rec.data)); }));
   }
+  ctx.save(); ctx.scale(scale, scale);
+  if (!page.pdf) drawPaperBg(ctx, page, scale);
   const fonts = new Set(); page.objects.forEach(o => { if (o.t === 'tx' || o.t === 'tb') { fonts.add(fontOf(o)); if (o.hd) fonts.add(fontOf(o, true)); } });
   if (fonts.size && document.fonts) { try { await Promise.all([...fonts].map(f => document.fonts.load(f))); } catch (e) {} }
   drawObjects(ctx, page.objects, isDarkPaper(page));

@@ -46,9 +46,10 @@ const Lib = {
   },
   async createNotebook(opts, firstPages) {
     const sec = { id: uid(), name: 'Section 1', color: SECTION_COLORS[0] };
-    const nb = { id: uid(), type: 'notebook', name: opts.name, color: opts.color || FOLDER_COLORS[0], parent: this.folder, sections: [sec], tpl: opts.tpl, paper: opts.paper, orient: opts.orient || 'portrait', created: Date.now(), updated: Date.now() };
+    const style = { tpl: opts.tpl || 'lined', paper: opts.paper || 'white', dens: opts.dens || 5, lw: opts.lw || 5, size: opts.size || 'a4', orient: opts.orient || 'portrait', bgImg: opts.bgImg || null };
+    const nb = { id: uid(), type: 'notebook', name: opts.name, color: opts.color || FOLDER_COLORS[0], parent: this.folder, sections: [sec], tpl: style.tpl, paper: style.paper, orient: style.orient, style, created: Date.now(), updated: Date.now() };
     await this.save(nb);
-    const pages = firstPages ? firstPages(nb, sec) : [makePage(nb.id, sec.id, 1, opts.tpl, opts.paper, opts.orient)];
+    const pages = firstPages ? firstPages(nb, sec) : [styledPage(nb.id, sec.id, 1, style)];
     await DB.putMany('pages', pages);
     return nb;
   },
@@ -232,14 +233,14 @@ const Lib = {
   async quickNote() {
     if (this.filter !== 'all') this.setFilter('all');
     const d = new Date(), name = `New note ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    const nb = await this.createNotebook({ name, tpl: Settings.v.tpl, paper: Settings.v.paper, orient: Settings.v.orient });
+    const nb = await this.createNotebook(Object.assign({ name }, defaultStyle()));
     Editor.open(nb.id);
   },
   async newNotebook() {
-    const o = await UI.newNotebook(); if (!o) return;
+    const r = await TemplatePicker.open(defaultStyle(), 'create'); if (!r) return;
     if (this.filter !== 'all') this.setFilter('all');
-    Settings.v.tpl = o.tpl; Settings.v.paper = o.paper; Settings.v.orient = o.orient; Settings.save();
-    const nb = await this.createNotebook(o); Editor.open(nb.id);
+    const d = new Date(), name = `New note ${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const nb = await this.createNotebook(Object.assign({ name }, r.style)); Editor.open(nb.id);
   },
   async newFolder() {
     const n = await UI.prompt('New folder', 'New folder', 'Create'); if (!n) return;

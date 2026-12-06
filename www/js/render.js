@@ -129,7 +129,8 @@ async function drawPdfBg(ctx, page, scale) {
 // ---------- ink ----------
 const pf = pr => 0.45 + pr * 1.1; // pressure → width factor
 
-function drawStroke(ctx, o, darkPaper) {
+const OUTLINES = new WeakMap();
+function drawStroke(ctx, o, darkPaper, live) {
   const p = o.p, n = p.length / 3;
   if (!n) return;
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -163,6 +164,25 @@ function drawStroke(ctx, o, darkPaper) {
     ctx.restore(); return;
   }
   const ps = o.ps == null ? 5 : o.ps;
+  if (window.PerfectFreehand && (br === 'natural' || br === 'ball' || br === 'fountain' || br === 'legacy')) {
+    // smooth variable-width ink: the stroke is drawn as one filled outline
+    let path = live ? null : OUTLINES.get(o);
+    if (!path) {
+      const pts = []; for (let i = 0; i < p.length; i += 3) pts.push([p[i], p[i + 1], p[i + 2]]);
+      const thinning = br === 'ball' ? 0 : br === 'fountain' ? 0.72 : br === 'legacy' ? 0.45 : Math.min(0.85, ps * 0.085);
+      const taper = br === 'fountain' ? o.w * 4 : 0;
+      const out = PerfectFreehand.getStroke(pts, { size: o.w * (br === 'fountain' ? 1.25 : 1.05), thinning, smoothing: 0.62, streamline: 0.32, simulatePressure: false, last: !live, start: { taper, cap: true }, end: { taper: live ? 0 : taper, cap: true } });
+      path = new Path2D();
+      if (out.length) {
+        path.moveTo(out[0][0], out[0][1]);
+        for (let i = 1; i < out.length; i++) { const a = out[i - 1], b = out[i]; path.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); }
+        path.closePath();
+      }
+      if (!live) OUTLINES.set(o, path);
+    }
+    ctx.fill(path);
+    return;
+  }
   const wf = (i, pr) => {
     if (br === 'natural') return Math.max(0.25, 1 + (pr - 0.5) * ps * 0.17);
     if (br === 'ball') return 1;

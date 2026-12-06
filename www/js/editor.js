@@ -511,6 +511,7 @@ const Editor = {
     const sc = $('#scroller');
     sc.addEventListener('pointerdown', e => this.down(e));
     sc.addEventListener('pointermove', e => this.move(e));
+    if ('onpointerrawupdate' in window) sc.addEventListener('pointerrawupdate', e => this.rawMove(e));
     sc.addEventListener('pointerup', e => this.up(e, false));
     sc.addEventListener('pointercancel', e => this.up(e, true));
     sc.addEventListener('wheel', e => {
@@ -549,7 +550,7 @@ const Editor = {
     const evs = (e.getCoalescedEvents && e.getCoalescedEvents().length) ? e.getCoalescedEvents() : [e];
     if (a.type === 'ink') {
       if (a.shape) { if (a.shape.k === 'line' || a.shape.k === 'arrow') { const q = this.pt(e, a.el); a.shape.x2 = q.x; a.shape.y2 = q.y; } this.live(); return; }
-      evs.forEach(ev => this.addPt(ev, e.pointerType));
+      if (!a.raw2) evs.forEach(ev => this.addPt(ev, e.pointerType));
       if (!a.zb && e.getPredictedEvents) { const pr = e.getPredictedEvents(); a.pred = pr.length ? pr.slice(-2).map(ev => this.pt(ev, a.el)) : null; }
       if (a.o.tool === 'pen' && Settings.v.pen.hold || a.o.tool === 'hl' && Settings.v.hl.hold) {
         if (Math.hypot(e.clientX - a.anchor.x, e.clientY - a.anchor.y) > 5) { a.anchor = { x: e.clientX, y: e.clientY }; clearTimeout(a.holdT); a.holdT = setTimeout(() => this.holdShape(a), 520); }
@@ -559,6 +560,14 @@ const Editor = {
     else if (a.type === 'lasso') { const p = this.pt(e, a.el); a.poly.push(p.x, p.y); }
     else if (a.type === 'shape' || a.type === 'tape') { const p = this.pt(e, a.el); a.x2 = p.x; a.y2 = p.y; }
     else if (a.type === 'laser') { evs.forEach(ev => this.laserAdd(a.el, this.pt(ev, a.el))); return; }
+    this.live();
+  },
+  // pointerrawupdate arrives sooner than pointermove: use it for ink points
+  rawMove(e) {
+    const a = this.act; if (!a || a.pid !== e.pointerId || a.type !== 'ink' || a.shape) return;
+    a.raw2 = true;
+    const evs = (e.getCoalescedEvents && e.getCoalescedEvents().length) ? e.getCoalescedEvents() : [e];
+    evs.forEach(ev => this.addPt(ev, e.pointerType));
     this.live();
   },
   up(e, cancel) {
@@ -651,7 +660,7 @@ const Editor = {
       if (a.type === 'ink') {
         if (a.shape) { drawShape(ctx, a.shape); return; }
         const o = a.pred ? Object.assign({}, a.o, { p: a.o.p.concat(...a.pred.map(q => [q.x, q.y, a.lastPr])) }) : a.o;
-        drawStroke(ctx, o, isDarkPaper(a.el.page)); if (this.zb && this.zb.el === a.el) this.drawZb(a.o);
+        drawStroke(ctx, o, isDarkPaper(a.el.page), true); if (this.zb && this.zb.el === a.el) this.drawZb(a.o);
       }
       else if (a.type === 'tape' && Math.hypot(a.x2 - a.x1, a.y2 - a.y1) > 2) drawTape(ctx, { x1: a.x1, y1: a.y1, x2: a.x2, y2: a.y2, w: Settings.v.tape.w, c: Settings.v.tape.c });
       else if (a.type === 'erase' && a.last) { ctx.lineWidth = 1.2 / this.zoom; ctx.strokeStyle = 'rgba(100,116,139,.9)'; ctx.fillStyle = 'rgba(148,163,184,.15)'; ctx.beginPath(); ctx.arc(a.last.x, a.last.y, Settings.v.eraser.w / 2, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
@@ -776,8 +785,22 @@ const Editor = {
   },
   gestState() {
     const pts = [...this.gp.values()];
-    if (pts.length >= 2) { const [a, b] = pts; return { pinch: true, d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: this.zoom, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; }
+    if (pts.length >= 2) {
+      const [a, b] = pts, sc = $('#scroller'), r = sc.getBoundingClientRect();
+      const gs = { pinch: true, d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, z0: this.zoom, z: this.zoom, mx0: (a.x + b.x) / 2, my0: (a.y + b.y) / 2, tx: 0, ty: 0 };
+      gs.fx = gs.mx0 - r.left; gs.fy = gs.my0 - r.top;
+      // zoom the whole page column with a GPU transform while the fingers move, resize once at the end
+      this.commitText();
+      const pg = $('#pages'); pg.style.transformOrigin = `${sc.scrollLeft + gs.fx}px ${sc.scrollTop + gs.fy}px`; pg.style.willChange = 'transform';
+      return gs;
+    }
     return { pinch: false };
+  },
+  endPinch() {
+    const gs = this.gs; if (!gs || !gs.pinch || gs.done) return; gs.done = true;
+    const pg = $('#pages'), sc = $('#scroller'); pg.style.transform = ''; pg.style.willChange = '';
+    if (Math.abs(gs.z - this.zoom) > 0.001) this.setZoom(gs.z, gs.fx, gs.fy);
+    sc.scrollLeft -= gs.tx; sc.scrollTop -= gs.ty;
   },
   gestMove(e) {
     const sc = $('#scroller'), prev = this.gp.get(e.pointerId);
@@ -785,12 +808,11 @@ const Editor = {
     if (this.tap && Math.hypot(cur.x - this.tap.x, cur.y - this.tap.y) > 8) this.tap.ok = false;
     if (this.mtap && Math.hypot(cur.x - prev.x, cur.y - prev.y) > 6) this.mtap.ok = false;
     if (this.gs.pinch && this.gp.size >= 2) {
-      const [a, b] = [...this.gp.values()];
+      const [a, b] = [...this.gp.values()], gs = this.gs;
       const d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-      const r = sc.getBoundingClientRect();
-      this.setZoom(this.gs.z0 * d / this.gs.d0, mx - r.left, my - r.top);
-      sc.scrollLeft -= mx - this.gs.mx; sc.scrollTop -= my - this.gs.my;
-      this.gs.mx = mx; this.gs.my = my;
+      gs.z = clamp(gs.z0 * d / gs.d0, 0.35, 5); gs.tx = mx - gs.mx0; gs.ty = my - gs.my0;
+      $('#pages').style.transform = `translate(${gs.tx}px,${gs.ty}px) scale(${gs.z / gs.z0})`;
+      $('#zoomPill').textContent = Math.round(gs.z * 100) + '%';
     } else if (!this.gs.pinch) {
       const dx = cur.x - prev.x, dy = cur.y - prev.y;
       sc.scrollLeft -= dx; sc.scrollTop -= dy;
@@ -800,6 +822,7 @@ const Editor = {
   },
   gestUp(e) {
     this.gp.delete(e.pointerId);
+    if (this.gs && this.gs.pinch && this.gp.size < 2) this.endPinch();
     if (this.gp.size === 0 && this.mtap) {
       const m = this.mtap; this.mtap = null;
       if (m.ok && performance.now() - m.t < 320 && Settings.v.tapUndo !== false && !this.reading) {
@@ -1127,7 +1150,7 @@ const Editor = {
     if (p.pdf) { if (Z.el.rendered && Z.el.bg.width) ctx.drawImage(Z.el.bg, 0, 0, p.w, p.h); else { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, p.w, p.h); } }
     else drawPaperBg(ctx, p, s);
     drawObjects(ctx, p.objects, isDarkPaper(p));
-    if (extra) drawStroke(ctx, extra, isDarkPaper(p));
+    if (extra) drawStroke(ctx, extra, isDarkPaper(p), true);
     ctx.restore();
     // guide where the box will auto-advance
     const { w } = this.zbSize(); ctx.setTransform(d, 0, 0, d, 0, 0);
